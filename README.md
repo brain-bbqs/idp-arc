@@ -132,7 +132,8 @@ It needs **Settings > Pages > Source: Deploy from a branch, `gh-pages`, `/ (root
 
 Previews are built with `VITE_DISABLE_OSB=true` (OSB's sign-in can't work from Pages). Start from a
 preview's own link: a deep link into a pull request's preview opens the root site's app.
-EMBER-DANDI calls don't work there either (Pages has no `/ember-proxy`).
+Pages has no `/ember-proxy`, so previews are also built with `VITE_EMBER_API_DIRECT=true`: the
+browser calls EMBER-DANDI's API directly with the pasted API key.
 
 To try the same build locally, served under the same sub-path:
 

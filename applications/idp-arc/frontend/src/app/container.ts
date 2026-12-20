@@ -62,8 +62,11 @@ const { api: EMBER_API_ORIGIN, web: EMBER_WEB_ORIGIN } = DANDI_INSTANCE
 /** The instance (dandi-cli's name for it) of the protocol's MAABCD dandiset the copy goes to; OSB
  *  signs it with the consortium key it holds for that instance. */
 const MAABCD_DANDI_INSTANCE = DANDI_INSTANCE.name
-/** Same-origin path for the browser's own EMBER calls (Vite proxy in dev, nginx deployed). */
-const EMBER_FETCH_BASE = '/ember-proxy'
+/** Where the browser's own EMBER calls go: IDP's same-origin `/ember-proxy` (Vite proxy in dev, nginx
+ *  deployed), or, with VITE_EMBER_API_DIRECT=true, EMBER's API itself, for static hosting with no
+ *  proxy (a GitHub Pages preview). An API key needs no proxy as long as EMBER's API answers with CORS
+ *  headers, as DANDI's does. */
+const EMBER_FETCH_BASE = import.meta.env.VITE_EMBER_API_DIRECT === 'true' ? EMBER_API_ORIGIN : '/ember-proxy'
 
 // ─── Infrastructure singletons ────────────────────────────────────────────────
 

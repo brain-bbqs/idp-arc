@@ -58,6 +58,8 @@ jobs:
         env:
           # OSB's sign-in can't work from Pages: builds that know this flag turn OSB off (ignored otherwise).
           VITE_DISABLE_OSB: 'true'
+          # Pages has no /ember-proxy: EMBER-DANDI's API is called directly with the pasted API key.
+          VITE_EMBER_API_DIRECT: 'true'
           # The project site, https://<owner>.github.io/<repo>/, or a pull request's folder in it.
           PAGES_BASE_PATH: /${{ github.event.repository.name }}/${{ github.event.pull_request.number && format('pr-preview/pr-{0}/', github.event.pull_request.number) || '' }}
         run: yarn build:pages
