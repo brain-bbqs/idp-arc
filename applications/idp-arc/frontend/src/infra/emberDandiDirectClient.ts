@@ -329,8 +329,16 @@ export class EmberDandiDirectClient implements IDandiDirectApi {
         `${this.baseUrl}/api/uploads/${input.uploadId}/validate/`,
         { method: 'POST', headers: this.headers(token) },
       )
-      if (!validate.ok) await this.fail(validate, 'validate_upload')
-      blobId = (await validate.json()).blob_id
+      // 409 "An identical blob has already been uploaded": the same bytes went up in parallel (two
+      // identical BIDS files, say) and the other upload was validated first. Use its blob.
+      const duplicate = validate.status === 409 && input.dandiEtag
+        ? await this.resolveBlobByDigest(token, input.dandiEtag)
+        : null
+      if (duplicate) blobId = duplicate
+      else {
+        if (!validate.ok) await this.fail(validate, 'validate_upload')
+        blobId = (await validate.json()).blob_id
+      }
     }
 
     if (!blobId) throw new Error('No blob to register: neither an upload nor a dedup hit.')

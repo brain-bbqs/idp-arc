@@ -99,7 +99,7 @@ export function createEmberObjectStore(
         const init = await direct.initUpload(token, userDandisetId, file.size, etag)
         const uploaded = await putParts(init.parts, plan, file, progress)
         asset = await direct.finalizeUpload(token, {
-          uploadId: init.uploadId, dandisetId: userDandisetId, path, parts: uploaded, blobId: init.blobId,
+          uploadId: init.uploadId, dandisetId: userDandisetId, path, parts: uploaded, blobId: init.blobId, dandiEtag: etag,
         })
         save({ own: { assetId: asset.assetId, assetPath: asset.assetPath } })
       }
@@ -230,7 +230,7 @@ export function createEmberObjectStore(
     const { etag, parts: plan } = await computeDandiEtag(file)
     const init = await direct.initUpload(token, dandisetId, file.size, etag)
     const uploaded = await putParts(init.parts, plan, file, () => {})
-    await direct.finalizeUpload(token, { uploadId: init.uploadId, dandisetId, path, parts: uploaded, blobId: init.blobId, replace: true })
+    await direct.finalizeUpload(token, { uploadId: init.uploadId, dandisetId, path, parts: uploaded, blobId: init.blobId, dandiEtag: etag, replace: true })
   }
 
   async function putParts(parts: { partNumber: number; url: string }[], plan: PartPlan[], file: File,

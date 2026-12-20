@@ -35,6 +35,9 @@ export interface DirectFinalizeInput {
   path: string
   parts: DirectUploadedPart[]
   blobId?: string
+  /** The content's DANDI etag: when another upload of the same bytes finished first (EMBER then
+   *  refuses this one as a duplicate), its blob is used instead. */
+  dandiEtag?: string
   /** A file already at `path` with other content is replaced; by default it is kept. */
   replace?: boolean
 }
