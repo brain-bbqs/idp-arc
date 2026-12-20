@@ -553,7 +553,7 @@ export default function PageLayout({
         onClose={closeLoginDialog}
         onOsbLogin={startOsbLogin}
         osbSignedIn={osbSignedIn}
-        onEmberSignedIn={() => setEmberSignedIn(true)}
+        onEmberSignedInChange={setEmberSignedIn}
       />
 
     </Box>
