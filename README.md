@@ -115,6 +115,38 @@ server signs DANDI calls with it, so it never reaches the browser, and `yarn bui
 DANDI_SANDBOX_API_KEY=<your sandbox API key>
 ```
 
+### Branches in this fork
+
+- `develop` mirrors `MetaCell/idp-arc` and never gets commits of its own, so syncing from upstream
+  is always a fast-forward.
+- `cody-main` is `develop` plus this fork's own setup (the GitHub Pages preview below). Merge
+  `develop` into it to keep it current; it is never sent upstream.
+- A feature branches from `develop` and opens its pull request against `cody-main`: GitHub builds
+  a pull request merged into its base, so it gets `cody-main`'s preview while the branch itself
+  holds only the feature. When it is ready, the same branch goes upstream as a pull request against
+  `MetaCell/idp-arc`'s `develop`. Follow-ups stack on it (branch from it, pull request into it).
+
+### GitHub Pages preview
+
+`.github/workflows/pages.yaml` publishes the frontend on GitHub Pages through the `gh-pages`
+branch: `cody-main` at the site root (https://brain-bbqs.github.io/idp-arc/), each pull request
+under `pr-preview/pr-<number>/`. After a deploy it pings the live site until it serves that build,
+and the github-actions bot posts the link on the pull request (one comment, updated on each push).
+A closed pull request's preview is removed. Pull requests from other repositories get no preview.
+It needs **Settings > Pages > Source: Deploy from a branch, `gh-pages`, `/ (root)`**.
+
+Previews are built with `VITE_DISABLE_OSB=true` (OSB's sign-in can't work from Pages). Start from a
+preview's own link: a deep link into a pull request's preview opens the root site's app.
+EMBER-DANDI sign-in isn't available there either (Pages has no `/ember-proxy`).
+
+To try the same build locally, served under the same sub-path:
+
+```bash
+yarn preview:pages
+```
+
+Then open `http://localhost:4173/idp-arc/`. `PAGES_BASE_PATH` sets another sub-path (default `/idp-arc/`).
+
 ---
 
 ## Docker (Local Build + Run)

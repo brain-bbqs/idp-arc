@@ -55,7 +55,10 @@ const router = createBrowserRouter([
   { path: '/about', element: <AboutPage /> },
   { path: EMBER_CALLBACK_PATH, element: <EmberCallback /> },
   { path: '*', element: <NotFound /> },
-])
+], {
+  // The app's base URL ('/' deployed, '/<repo>/' on the GitHub Pages preview).
+  basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/',
+})
 
 function App() {
   const { t } = useTranslation()

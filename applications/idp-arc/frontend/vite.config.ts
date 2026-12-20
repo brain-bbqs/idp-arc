@@ -49,6 +49,8 @@ const agentOptions = { keepAlive: true, family: 4 }
 const upstreamAgent = OSB_SCHEME === 'https' ? new https.Agent(agentOptions) : new http.Agent(agentOptions)
 
 export default defineConfig(({ command }) => ({
+  // '/' deployed; '/<repo>/' for the GitHub Pages preview (VITE_BASE_PATH, set by `yarn build:pages`).
+  base: env.VITE_BASE_PATH || '/',
   plugins: [react()],
   define: {
     __DANDI_SANDBOX_API_KEY__: JSON.stringify(command === 'serve' && !!DANDI_SANDBOX_API_KEY),
