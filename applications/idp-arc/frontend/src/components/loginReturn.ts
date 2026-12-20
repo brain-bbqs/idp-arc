@@ -1,8 +1,8 @@
 /**
- * Reopens the Login dialog after a login took the user away from the page: EMBER-DANDI's sign-in
- * redirects the whole page when its popup is blocked (emberOAuthClient.ts's connect()), and the OSB
- * popup's login reloads this page when it completes (App.tsx). Either way the dialog is unmounted,
- * so it is marked here and reopened on arrival, showing what is still left to sign in to.
+ * Reopens the Login dialog after a login took the user away from the page: the OSB popup's login
+ * reloads this page when it completes (App.tsx), or Keycloak redirects the whole page when the popup
+ * is blocked. Either way the dialog is unmounted, so it is marked here and reopened on arrival,
+ * showing what is still left to sign in to.
  *
  * Lives in its own module rather than in LoginDialog because exporting non-components from a
  * component file breaks React Fast Refresh.

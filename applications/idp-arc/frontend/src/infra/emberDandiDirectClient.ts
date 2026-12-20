@@ -1,4 +1,6 @@
 import type { DandisetMetadata } from '../core/dandisetLinks'
+import { EMBER_SIGN_IN, UserFacingError } from '../core/userMessages'
+import { emberApiKeyHeader } from './emberApiKeyAuth'
 import type {
   DirectFinalizeInput,
   DirectInitResult,
@@ -21,10 +23,11 @@ export const ALLOW_EMBARGOED = false
 const DANDISET_PAGE_SIZE = 100
 
 /**
- * Talks to EMBER-DANDI's REST API directly from the browser, with the researcher's OAuth token.
+ * Talks to EMBER-DANDI's REST API directly from the browser, with the researcher's API key.
  *
- *  1. OAuth tokens go in `Authorization: Bearer <token>`; API keys use `token <key>` instead, and
- *     the wrong scheme fails as a plain 401.
+ *  1. API keys go in `Authorization: token <key>` (OAuth tokens would be `Bearer`); the wrong
+ *     scheme fails as a plain 401. A 401 means the key was regenerated or removed, so the
+ *     researcher is asked to sign in again (EMBER_SIGN_IN).
  *  2. The S3 CompleteMultipartUpload POST works from the browser, so the whole upload stays here.
  *
  * `baseUrl` is IDP's same-origin `/ember-proxy` (Vite in dev, nginx deployed); see
@@ -39,13 +42,14 @@ export class EmberDandiDirectClient implements IDandiDirectApi {
 
   private headers(token: string, json = false): HeadersInit {
     return {
-      Authorization: `Bearer ${token}`,
+      Authorization: emberApiKeyHeader(token),
       ...(json ? { 'Content-Type': 'application/json' } : {}),
     }
   }
 
   private async fail(res: Response, what: string): Promise<never> {
     const body = await res.text().catch(() => '')
+    if (res.status === 401) throw new UserFacingError(EMBER_SIGN_IN, `EMBER ${what} refused the API key (HTTP 401): ${body.slice(0, 300)}`)
     throw new Error(`EMBER ${what} failed (HTTP ${res.status}): ${body.slice(0, 300)}`)
   }
 

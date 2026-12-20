@@ -654,3 +654,16 @@ test('a run picked up again whose workspace was deleted says so', async () => {
   assert.equal(last.phase, 'failed')
   assert.match(last.error ?? '', /no longer exists/)
 })
+
+test('with OSB turned off, the run is the upload alone: no OSB call at all, nor any OSB sign-in needed', async () => {
+  const f = fakes()
+  const states: RunState[] = []
+  const noOsb = { getToken: async () => { throw new Error('OSB is turned off') }, tokenParsed: null }
+  await createRunProtocolUseCase(noOsb, f.api, f.store, { osbEnabled: false })(
+    { protocol: FOUR_CHOICE, file: file(), workspaceName: 'Four-choice' }, (s) => states.push(s))
+  const last = states[states.length - 1]
+
+  assert.equal(last.phase, 'succeeded', last.error)
+  assert.deepEqual(last.steps.map((s) => [s.id, s.state]), [['upload', 'succeeded']])
+  assert.deepEqual(f.calls, ['upload'])
+})

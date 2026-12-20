@@ -22,7 +22,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNewOutlined'
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
 
-import { DANDI_INSTANCE, emberAuth, getWorkspaceUrl, listProtocolDandisets, publishDandiset, recordedWorkspace, runProtocol, UPLOAD_BACKEND, type ProtocolDandiset } from '../app/container'
+import { DANDI_INSTANCE, emberAuth, getWorkspaceUrl, OSB_ENABLED, listProtocolDandisets, publishDandiset, recordedWorkspace, runProtocol, UPLOAD_BACKEND, type ProtocolDandiset } from '../app/container'
 import { maabcdDandisetFor } from '../core/dandiInstances'
 import { EMBER_SIGN_IN, UserFacingError, userMessage } from '../core/userMessages'
 import { withRunLock } from './runStorage'
@@ -172,6 +172,12 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
       .catch((err: unknown) => {
         console.error('Could not list the EMBER-DANDI dandisets', err)
         if (!current) return
+        if (err instanceof UserFacingError && err.message === EMBER_SIGN_IN) {
+          // EMBER-DANDI refused the API key (regenerated or removed): forget it and ask for a new one.
+          emberAuth.disconnect()
+          setForm((prev) => ({ ...prev, uploadMessage: EMBER_SIGN_IN }))
+          return
+        }
         setProtocolDandisets([])
         setDandisetsError('Your dandisets could not be listed; a new one will be created.')
       })
@@ -235,7 +241,7 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
     dandisetId: dandisetId || undefined,
     dandisetName: dandisetId ? undefined : dandisetName,
     researcher,
-    shareWithMaabcd,
+    shareWithMaabcd: OSB_ENABLED && shareWithMaabcd,
     resume: checkpoint,
   })
 
@@ -257,8 +263,10 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
         const signInNeeded = state.phase === 'failed' && !!state.error?.toLowerCase().includes(SIGN_IN_AGAIN)
         if (signInNeeded) onAuthRequired?.()
         if (state.phase === 'failed' && state.error === EMBER_SIGN_IN) {
-          // The EMBER-DANDI session ended: back to the first step, which points to the Login
-          // dialog. The checkpoint, dandiset and workspace stay, so the next attempt carries on.
+          // EMBER-DANDI refused the API key (regenerated or removed): it is forgotten, and the first
+          // step points to the Login dialog for a new one. The checkpoint, dandiset and workspace
+          // stay, so the next attempt carries on.
+          emberAuth.disconnect()
           setForm((prev) => ({
             ...prev, step: 'select', uploadMessage: EMBER_SIGN_IN,
             spawnedWorkspaceId: state.workspaceId ?? prev.spawnedWorkspaceId, dandisetId: state.dandisetId ?? prev.dandisetId,
@@ -459,7 +467,7 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
                     </Stack>
                   ) : protocolDandisets.length === 0 ? (
                     <Typography sx={noteText}>
-                      {dandisetsError || 'No dandiset for this protocol yet. Your upload will create a new dandiset and workspace.'}
+                      {dandisetsError || `No dandiset for this protocol yet. Your upload will create a new dandiset${OSB_ENABLED ? ' and workspace' : ''}.`}
                     </Typography>
                   ) : (
                     <>
@@ -475,7 +483,7 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
                             {d.name} ({d.id})
                           </MenuItem>
                         ))}
-                        <MenuItem value="" sx={{ fontFamily: 'Inter, sans-serif', fontSize: '14px' }}>Create a new dandiset and workspace</MenuItem>
+                        <MenuItem value="" sx={{ fontFamily: 'Inter, sans-serif', fontSize: '14px' }}>{OSB_ENABLED ? 'Create a new dandiset and workspace' : 'Create a new dandiset'}</MenuItem>
                       </Select>
                       {dandisetsError && (
                         <Typography sx={{ ...noteText, mt: 1 }}>{dandisetsError}</Typography>
@@ -496,12 +504,13 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
                   )}
                 </Box>
               )}
-              {usesEmber && selectedProtocol && 'maabcdAggregateDandisets' in selectedProtocol && !selectedProtocol.maabcdAggregateDandisetId && (
+              {usesEmber && OSB_ENABLED && selectedProtocol && 'maabcdAggregateDandisets' in selectedProtocol && !selectedProtocol.maabcdAggregateDandisetId && (
                 <Typography variant="body2" sx={{ opacity: 0.7 }}>
                   No MAABCD dandiset on {DANDI_INSTANCE.name} for this protocol, so nothing is shared with the consortium.
                 </Typography>
               )}
-              {usesEmber && selectedProtocol?.maabcdAggregateDandisetId && (
+              {/* The MAABCD copy goes through OSB: none with OSB turned off (OSB_ENABLED). */}
+              {usesEmber && OSB_ENABLED && selectedProtocol?.maabcdAggregateDandisetId && (
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -546,7 +555,7 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
           {usesEmber && (
             <Typography variant="body2" sx={{ opacity: 0.7 }}>
               {dandisetId ? `Uploading into your dandiset ${dandisetId}` : `Uploading into a new dandiset${dandisetName.trim() ? ` "${dandisetName.trim()}"` : ''} in your EMBER-DANDI account`}
-              {spawnedWorkspaceId !== undefined ? `, analyzed in workspace ${spawnedWorkspaceId}.` : ', analyzed in a new workspace.'}
+              {!OSB_ENABLED ? '.' : spawnedWorkspaceId !== undefined ? `, analyzed in workspace ${spawnedWorkspaceId}.` : ', analyzed in a new workspace.'}
             </Typography>
           )}
           <Stack direction="row" sx={{ flex: 1, gap: 6 }}>

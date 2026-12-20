@@ -20,7 +20,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { authClient, emberAuth, MY_DANDISETS_URL, OSB_WORKSPACES_URL, UPLOAD_BACKEND } from '../app/container'
+import { authClient, emberAuth, MY_DANDISETS_URL, OSB_ENABLED, OSB_WORKSPACES_URL, UPLOAD_BACKEND } from '../app/container'
 import { useAppContext } from '../AppContext'
 import { Logo } from '../Icons'
 import DataUploadDialog from './DataUploadDialog'
@@ -63,12 +63,13 @@ export default function PageLayout({
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   /** The protocol the upload dialog opens on (e.g. from a protocol's page). */
   const [uploadProtocol, setUploadProtocol] = useState<string | undefined>()
-  // Back from a login started in the Login dialog (EMBER's redirect, or the reload after OSB's
+  // Back from a login started in the Login dialog (the reload after OSB's
   // popup): it opens again, showing what is left, until it is closed.
   const [loginDialogOpen, setLoginDialogOpen] = useState(() => pendingLoginReturn)
   const closeLoginDialog = () => {
     pendingLoginReturn = false
     setLoginDialogOpen(false)
+    setUploadAfterLogin(null)
   }
 
   /**
@@ -120,32 +121,50 @@ export default function PageLayout({
   const osbSignedIn = isAuthenticated && authClient.tokenParsed !== null
   // Uploading needs both logins: EMBER-DANDI (where the data goes) and OSB (where it is analysed).
   // When uploads go to the bucket instead (UPLOAD_BACKEND), OSB's alone.
-  // EMBER's popup sign-in doesn't reload the page, so it updates this state.
+  // EMBER's sign-in (the pasted API key) doesn't reload the page, so it updates this state.
   const needsEmber = UPLOAD_BACKEND === 'ember'
+  // With OSB turned off (OSB_ENABLED), an EMBER-DANDI upload is the upload alone (runProtocol), so
+  // EMBER's login is enough. The bucket's upload still needs OSB, so it stays unavailable then.
+  const needsOsb = OSB_ENABLED || !needsEmber
   const [emberSignedIn, setEmberSignedIn] = useState(() => emberAuth.isConnected())
-  const loginsDone = osbSignedIn && (!needsEmber || (emberSignedIn && emberAuth.isConnected()))
+  const loginsDone = (!needsOsb || osbSignedIn) && (!needsEmber || (emberSignedIn && emberAuth.isConnected()))
   /**
-   * Whether each login still holds, checked now rather than as of the page load: an EMBER token
-   * expires, and an OSB session can end without the page knowing until a token is asked for (the
+   * Whether each login still holds, checked now rather than as of the page load: a refused EMBER
+   * key is forgotten (DataUploadDialog), and an OSB session can end without the page knowing until a token is asked for (the
    * auth client then reports it, and the app shows OSB as signed out).
    */
   const checkLogins = async () => {
     const ember = emberAuth.isConnected()
     setEmberSignedIn(ember)
-    const osb = osbSignedIn && await authClient.getToken().then(() => true, () => false)
+    const osb = !needsOsb || (osbSignedIn && await authClient.getToken().then(() => true, () => false))
     return (!needsEmber || ember) && osb
   }
   const openLoginDialog = () => {
     void checkLogins()
+    setUploadAfterLogin(null)
     setLoginDialogOpen(true)
   }
-  /** Every "Data upload" button: the upload dialog when the logins it needs hold, else the Login dialog. */
+  /** Every "Data upload" button: the upload dialog when the logins it needs hold, else the Login
+   *  dialog, which goes on to the upload once they do (uploadAfterLogin). */
   const openUploadOrLogin = async (protocolName?: string) => {
-    if (!(await checkLogins())) return setLoginDialogOpen(true)
+    if (!(await checkLogins())) {
+      setUploadAfterLogin({ protocolName })
+      return setLoginDialogOpen(true)
+    }
     setUploadProtocol(protocolName)
     setUploadDialogOpen(true)
   }
-  /** Logs out of both: IDP forgets its EMBER token (EMBER has no logout call), then OSB's
+  /** The Login dialog was opened by "Data upload": once the last login it needs holds, it gives way
+   *  to the upload dialog. (OSB's login reloads the page, which forgets this: Data upload again then.) */
+  const [uploadAfterLogin, setUploadAfterLogin] = useState<{ protocolName?: string } | null>(null)
+  useEffect(() => {
+    if (!uploadAfterLogin || !loginDialogOpen || !loginsDone) return
+    setUploadAfterLogin(null)
+    closeLoginDialog()
+    void openUploadOrLogin(uploadAfterLogin.protocolName)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uploadAfterLogin, loginDialogOpen, loginsDone])
+  /** Logs out of both: IDP forgets its EMBER API key (EMBER has no logout call), then OSB's
    *  Keycloak session ends, which reloads the page. */
   const logout = () => {
     clearAllRuns()
@@ -553,7 +572,7 @@ export default function PageLayout({
         onClose={closeLoginDialog}
         onOsbLogin={startOsbLogin}
         osbSignedIn={osbSignedIn}
-        onEmberSignedIn={() => setEmberSignedIn(true)}
+        onEmberSignedInChange={setEmberSignedIn}
       />
 
     </Box>

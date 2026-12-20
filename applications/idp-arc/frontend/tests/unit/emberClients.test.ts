@@ -67,7 +67,7 @@ test('publishing sends a JSON body, which newer DANDI releases require', async (
 
   assert.equal(requests[0].url, '/ember-proxy/api/dandisets/000777/versions/draft/publish/')
   assert.equal(requests[0].method, 'POST')
-  assert.equal(requests[0].headers.Authorization, 'Bearer ember-token')
+  assert.equal(requests[0].headers.Authorization, 'token ember-token')
   assert.equal(requests[0].headers['Content-Type'], 'application/json')
   assert.deepEqual(requests[0].body, {})
 })
