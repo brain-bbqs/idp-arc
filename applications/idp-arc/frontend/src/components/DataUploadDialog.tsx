@@ -22,7 +22,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNewOutlined'
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
 
-import { DANDI_INSTANCE, emberAuth, getWorkspaceUrl, listProtocolDandisets, publishDandiset, recordedWorkspace, runProtocol, UPLOAD_BACKEND, type ProtocolDandiset } from '../app/container'
+import { DANDI_INSTANCE, emberAuth, getWorkspaceUrl, OSB_ENABLED, listProtocolDandisets, publishDandiset, recordedWorkspace, runProtocol, UPLOAD_BACKEND, type ProtocolDandiset } from '../app/container'
 import { maabcdDandisetFor } from '../core/dandiInstances'
 import { EMBER_SIGN_IN, UserFacingError, userMessage } from '../core/userMessages'
 import { withRunLock } from './runStorage'
@@ -241,7 +241,7 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
     dandisetId: dandisetId || undefined,
     dandisetName: dandisetId ? undefined : dandisetName,
     researcher,
-    shareWithMaabcd,
+    shareWithMaabcd: OSB_ENABLED && shareWithMaabcd,
     resume: checkpoint,
   })
 
@@ -467,7 +467,7 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
                     </Stack>
                   ) : protocolDandisets.length === 0 ? (
                     <Typography sx={noteText}>
-                      {dandisetsError || 'No dandiset for this protocol yet. Your upload will create a new dandiset and workspace.'}
+                      {dandisetsError || `No dandiset for this protocol yet. Your upload will create a new dandiset${OSB_ENABLED ? ' and workspace' : ''}.`}
                     </Typography>
                   ) : (
                     <>
@@ -483,7 +483,7 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
                             {d.name} ({d.id})
                           </MenuItem>
                         ))}
-                        <MenuItem value="" sx={{ fontFamily: 'Inter, sans-serif', fontSize: '14px' }}>Create a new dandiset and workspace</MenuItem>
+                        <MenuItem value="" sx={{ fontFamily: 'Inter, sans-serif', fontSize: '14px' }}>{OSB_ENABLED ? 'Create a new dandiset and workspace' : 'Create a new dandiset'}</MenuItem>
                       </Select>
                       {dandisetsError && (
                         <Typography sx={{ ...noteText, mt: 1 }}>{dandisetsError}</Typography>
@@ -504,12 +504,13 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
                   )}
                 </Box>
               )}
-              {usesEmber && selectedProtocol && 'maabcdAggregateDandisets' in selectedProtocol && !selectedProtocol.maabcdAggregateDandisetId && (
+              {usesEmber && OSB_ENABLED && selectedProtocol && 'maabcdAggregateDandisets' in selectedProtocol && !selectedProtocol.maabcdAggregateDandisetId && (
                 <Typography variant="body2" sx={{ opacity: 0.7 }}>
                   No MAABCD dandiset on {DANDI_INSTANCE.name} for this protocol, so nothing is shared with the consortium.
                 </Typography>
               )}
-              {usesEmber && selectedProtocol?.maabcdAggregateDandisetId && (
+              {/* The MAABCD copy goes through OSB: none with OSB turned off (OSB_ENABLED). */}
+              {usesEmber && OSB_ENABLED && selectedProtocol?.maabcdAggregateDandisetId && (
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -554,7 +555,7 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
           {usesEmber && (
             <Typography variant="body2" sx={{ opacity: 0.7 }}>
               {dandisetId ? `Uploading into your dandiset ${dandisetId}` : `Uploading into a new dandiset${dandisetName.trim() ? ` "${dandisetName.trim()}"` : ''} in your EMBER-DANDI account`}
-              {spawnedWorkspaceId !== undefined ? `, analyzed in workspace ${spawnedWorkspaceId}.` : ', analyzed in a new workspace.'}
+              {!OSB_ENABLED ? '.' : spawnedWorkspaceId !== undefined ? `, analyzed in workspace ${spawnedWorkspaceId}.` : ', analyzed in a new workspace.'}
             </Typography>
           )}
           <Stack direction="row" sx={{ flex: 1, gap: 6 }}>

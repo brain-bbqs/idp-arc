@@ -65,7 +65,7 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
     {
       title: t('loginDialog.osbTitle'),
       // OSB turned off in this build (OSB_ENABLED): said in its row, which has no Login button.
-      description: t(OSB_ENABLED ? 'loginDialog.osbDescription' : 'loginDialog.osbDisabled'),
+      description: t(OSB_ENABLED ? 'loginDialog.osbDescription' : usesEmber ? 'loginDialog.osbDisabledEmberUpload' : 'loginDialog.osbDisabled'),
       unavailable: !OSB_ENABLED,
       signedIn: osbSignedIn,
       login: () => void loginToOsb(),
@@ -114,7 +114,7 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
       </Box>
 
       <Box sx={{ borderLeft: '1px solid #6B3F38', bgcolor: '#FFFFFF05', px: 1.25, py: 1.5 }}>
-        <Typography sx={{ ...text, color: '#FFFFFF' }}>{t(usesEmber ? 'loginDialog.notice' : 'loginDialog.noticeOsbOnly')}</Typography>
+        <Typography sx={{ ...text, color: '#FFFFFF' }}>{t(!usesEmber ? 'loginDialog.noticeOsbOnly' : OSB_ENABLED ? 'loginDialog.notice' : 'loginDialog.noticeEmberOnly')}</Typography>
       </Box>
 
       <Stack divider={<Divider flexItem sx={{ borderColor: '#FFFFFF14' }} />}>

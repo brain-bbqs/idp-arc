@@ -93,6 +93,8 @@
     "emberKeyAcceptedAs": "EMBER-DANDI accepted this key: signed in as {{username}}.",
     "emberKeyNotAccepted": "Not accepted",
     "osbWaiting": "Sign in in the Open Source Brain window…",
+    "noticeEmberOnly": "Login to EMBER-DANDI to upload your data. Analysis in Open Source Brain is turned off here.",
+    "osbDisabledEmberUpload": "Open Source Brain is turned off in this preview: your data is uploaded to EMBER-DANDI, but not analyzed.",
     "osbDisabled": "Open Source Brain is turned off in this preview, so data upload and analysis are unavailable.",
     "osbUnreachable": "Can't reach Open Source Brain's sign-in. Check your connection and try again.",
     "finishingSignIn": "Finishing sign in…",

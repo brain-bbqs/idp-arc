@@ -170,10 +170,15 @@ export function createRunProtocolUseCase(
   auth: Pick<IAuthClient, 'getToken' | 'tokenParsed'>,
   workspaceApi: IWorkspaceApi,
   objectStore: IObjectStore,
+  /** `osbEnabled: false` (OSB turned off in this build): the run is the upload alone, into the
+   *  researcher's EMBER-DANDI dandiset; no MAABCD copy, workspace or analysis, which all need OSB. */
+  { osbEnabled = true }: { osbEnabled?: boolean } = {},
 ) {
   const token = (minValidity = 30) => auth.getToken(minValidity)
   // The MAABCD copy is a step only where the store makes one: EMBER-DANDI, not the bucket.
-  const steps = STEPS.filter((s) => s.id !== RUN_STEP.maabcd || !!objectStore.shareWithMaabcd)
+  const steps = osbEnabled
+    ? STEPS.filter((s) => s.id !== RUN_STEP.maabcd || !!objectStore.shareWithMaabcd)
+    : STEPS.filter((s) => s.id === RUN_STEP.upload)
 
   return async function runProtocol(input: RunProtocolInput, report: OnRunState, abortRef?: { current: boolean }): Promise<void> {
     const { protocol, file, retryNonBlockingOf } = input
@@ -195,6 +200,7 @@ export function createRunProtocolUseCase(
     if (retryNonBlockingOf) return retryNonBlocking(retryNonBlockingOf)
 
     try {
+      if (!osbEnabled) return await uploadOnly()
       // Before anything moves: the protocol and the file.
       const { repo, userId } = checkBeforeStarting(input)
       // This run's folder in the workspace (the repository's zip unpacks into it as <repo>-<ref>/).
@@ -275,6 +281,16 @@ export function createRunProtocolUseCase(
 
       // 6. Run the notebooks.
       return inStep(RUN_STEP.run, () => runNotebooks(workspaceId, repoDir, notebooks, layout, !!stored))
+    }
+
+    /** Without OSB: the upload into the researcher's dandiset is the whole run. */
+    async function uploadOnly() {
+      const fileProblem = file && inputFileProblem(file, protocol.name, protocol.inputFormats)
+      if (fileProblem) throw new UserFacingError(fileProblem)
+      if (checkpoint.stored) doneEarlier(RUN_STEP.upload)
+      else if (file) save({ stored: await inStep(RUN_STEP.upload, () => uploadFile(file, '')) })
+      else throw new UserFacingError('Choose a file to upload.')
+      progress.finish('Your data is in your EMBER-DANDI dandiset')
     }
 
     /** A finished run's Retry: its failed non-blocking steps (only the MAABCD copy) run again. */

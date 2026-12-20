@@ -107,8 +107,9 @@ export const loadWorkspaces = createLoadWorkspacesUseCase(authClient, workspaceA
 export const createWorkspace = createCreateWorkspaceUseCase(authClient, workspaceApi)
 
 /** Uploads the researcher's file, imports it and the protocol's repository into the workspace
- * through OSB, and runs the notebooks in OSB's Argo task. */
-export const runProtocol = createRunProtocolUseCase(authClient, workspaceApi, objectStore)
+ * through OSB, and runs the notebooks in OSB's Argo task. With OSB turned off (OSB_ENABLED), only
+ * the upload, into the researcher's EMBER-DANDI dandiset. */
+export const runProtocol = createRunProtocolUseCase(authClient, workspaceApi, objectStore, { osbEnabled: OSB_ENABLED })
 
 /** The researcher's EMBER-DANDI dandisets for a protocol: what the upload dialog offers once a
  *  protocol is chosen. */
