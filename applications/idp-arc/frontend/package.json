@@ -7,8 +7,10 @@
     "dev": "VITE_USE_MOCKS=true vite",
     "start:dev": "vite",
     "build": "tsc -b && vite build",
+    "build:pages": "tsc -b && VITE_BASE_PATH=${PAGES_BASE_PATH:-/idp-arc/} vite build && cp dist/index.html dist/404.html",
     "lint": "eslint .",
     "preview": "vite preview",
+    "preview:pages": "yarn build:pages && VITE_BASE_PATH=${PAGES_BASE_PATH:-/idp-arc/} vite preview",
     "test:unit": "node --import ./tests/unit/ts-resolve.mjs --test 'tests/unit/**/*.test.ts'",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
