@@ -5,7 +5,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlin
 import CloseIcon from '@mui/icons-material/Close'
 import { useTranslation } from 'react-i18next'
 
-import { emberAuth, EmberPopupBlocked, EmberSignInCancelled, UPLOAD_BACKEND } from '../app/container'
+import { emberAuth, EmberPopupBlocked, EmberSignInCancelled, OSB_ENABLED, UPLOAD_BACKEND } from '../app/container'
 import { markLoginDialogReturn, OsbUnreachable, takeLoginDialogReturn } from './loginReturn'
 
 export interface LoginDialogProps {
@@ -80,6 +80,7 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
   const rows = [
     ...(usesEmber ? [{
       title: t('loginDialog.emberTitle'), description: t('loginDialog.emberDescription'),
+      unavailable: false,
       signedIn: emberAuth.isConnected(),
       login: loginToEmber,
       waiting: emberWait,
@@ -87,7 +88,10 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
       error: emberError,
     }] : []),
     {
-      title: t('loginDialog.osbTitle'), description: t('loginDialog.osbDescription'),
+      title: t('loginDialog.osbTitle'),
+      // OSB turned off in this build (OSB_ENABLED): said in its row, which has no Login button.
+      description: t(OSB_ENABLED ? 'loginDialog.osbDescription' : 'loginDialog.osbDisabled'),
+      unavailable: !OSB_ENABLED,
       signedIn: osbSignedIn,
       login: () => void loginToOsb(),
       waiting: osbWait,
@@ -156,7 +160,7 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
               )}
               {row.error && <Typography sx={{ ...text, color: 'error.main' }}>{row.error}</Typography>}
             </Stack>
-            {row.signedIn ? (
+            {row.unavailable ? null : row.signedIn ? (
               <Typography sx={{ ...text, color: '#FFFFFFB3', py: 0.5, flexShrink: 0 }}>{t('loginDialog.loggedIn')}</Typography>
             ) : row.waiting ? (
               <Button variant="outlined" onClick={row.waiting.cancel} sx={button}>{t('loginDialog.cancel')}</Button>

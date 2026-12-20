@@ -13,7 +13,8 @@
     "notLoggedIn": "You are not logged in.",
     "signIn": "Sign in with OSB",
     "signOut": "Sign out",
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "osbDisabled": "Open Source Brain is turned off in this build."
   },
   "errors": {
     "authFailed": "Failed to initialise authentication. See console for details.",

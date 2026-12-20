@@ -17,6 +17,8 @@
  */
 
 import { KeycloakAuthClient } from '../infra/keycloakAuthClient'
+import { OsbDisabledAuthClient } from '../infra/osbDisabledAuthClient'
+import type { IAuthClient } from '../core/ports/IAuthClient'
 import { WorkspaceApiClient } from '../infra/workspaceApiClient'
 import { PublicBucketObjectStore } from '../infra/publicBucketObjectStore'
 import { EmberOAuthClient, EMBER_CALLBACK_PATH } from '../infra/emberOAuthClient'
@@ -34,6 +36,13 @@ import { createRunProtocolUseCase } from '../core/use-cases/runProtocol'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 // All environment-specific URLs live here (or read from import.meta.env in Vite).
+
+/**
+ * VITE_DISABLE_OSB=true turns Open Source Brain off: no Keycloak sign-in, and no OSB call at all
+ * (workspaces, imports, runs, OSB's DANDI endpoints), so the data upload is unavailable. The rest of
+ * the site works. Static hosting with no OSB sign-in (a GitHub Pages preview) is built this way.
+ */
+export const OSB_ENABLED = import.meta.env.VITE_DISABLE_OSB !== 'true'
 
 const OSB_DOMAIN     = import.meta.env.VITE_OSB_BASE_DOMAIN ?? 'v2dev.opensourcebrain.org'
 const OSB_SCHEME     = import.meta.env.VITE_OSB_PROTOCOL ?? 'https'
@@ -60,11 +69,15 @@ const EMBER_FETCH_BASE = '/ember-proxy'
 
 // ─── Infrastructure singletons ────────────────────────────────────────────────
 
-export const authClient = new KeycloakAuthClient({
-  url: import.meta.env.VITE_KEYCLOAK_URL ?? 'https://accounts.v2dev.opensourcebrain.org',
-  realm: import.meta.env.VITE_KEYCLOAK_REALM ?? 'osb2dev',
-  clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? 'maabcd',
-})
+/** OSB's sign-in (Keycloak); with OSB turned off (OSB_ENABLED), one that never signs in, so every
+ *  OSB call below fails at its token before sending anything. */
+export const authClient: IAuthClient = OSB_ENABLED
+  ? new KeycloakAuthClient({
+    url: import.meta.env.VITE_KEYCLOAK_URL ?? 'https://accounts.v2dev.opensourcebrain.org',
+    realm: import.meta.env.VITE_KEYCLOAK_REALM ?? 'osb2dev',
+    clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? 'maabcd',
+  })
+  : new OsbDisabledAuthClient()
 
 const workspaceApi = new WorkspaceApiClient(WORKSPACES_API, WORKSPACES_LIST_URL)
 // DANDI upload endpoints live in OSB's `workspaces` app (the admin key has to sit wherever
