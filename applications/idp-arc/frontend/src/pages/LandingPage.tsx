@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom'
 import PageLayout from '../components/PageLayout'
 import { UPLOAD_BACKEND } from '../app/container'
 import { openUpload } from '../components/UploadContext'
+import { publicUrl } from '../core/publicUrl'
 
 const ArrowIcon = () => <ArrowForwardIcon sx={{ fontSize: '1rem !important' }} />
 
@@ -132,7 +133,7 @@ export default function LandingPage() {
             <Typography variant="body1">{tCommon('collaborators.body')}</Typography>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
               {collaborators.map(({ src, alt }) => (
-                <Box key={alt} component="img" src={src} alt={alt} sx={{ width: '11.25rem', objectFit: 'contain', opacity: 0.7 }} />
+                <Box key={alt} component="img" src={publicUrl(src)} alt={alt} sx={{ width: '11.25rem', objectFit: 'contain', opacity: 0.7 }} />
               ))}
             </Stack>
           </Stack>

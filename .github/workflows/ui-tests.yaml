@@ -5,7 +5,8 @@ on:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 (yarn.lock) has no browsers for ubuntu-latest (26.04); pinned until it is upgraded.
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout code

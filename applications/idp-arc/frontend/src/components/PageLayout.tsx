@@ -26,6 +26,7 @@ import { Logo } from '../Icons'
 import DataUploadDialog from './DataUploadDialog'
 import { registerUploadOpener } from './UploadContext'
 import LoginDialog from './LoginDialog'
+import { publicUrl } from '../core/publicUrl'
 import { OSB_LOGIN_POPUP_NAME, OsbUnreachable, takeLoginDialogReturn } from './loginReturn'
 import { clearAllRuns, loadRun } from './runStorage'
 import type { RunStep } from '../core/types'
@@ -249,7 +250,7 @@ export default function PageLayout({
     pageBannerTexture: {
       position: 'absolute',
       inset: 0,
-      backgroundImage: `url('/bgTexture.png')`,
+      backgroundImage: `url('${publicUrl('bgTexture.png')}')`,
       backgroundSize: '1024px 1024px',
       opacity: 0.05,
     },

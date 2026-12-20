@@ -2,6 +2,7 @@ import { Box, Container, Stack, Typography } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import PageLayout from '../components/PageLayout'
+import { publicUrl } from '../core/publicUrl'
 
 const styles = {
   section: (maxWidth = '50%') => ({
@@ -130,13 +131,13 @@ export default function AboutPage() {
             <Stack direction="row" spacing={4}>
               <Box
                 component="img"
-                src="/beforeCorrection.png"
+                src={publicUrl('beforeCorrection.png')}
                 alt="Before Correction"
                 sx={{ width: '19rem' }}
               />
               <Box
                 component="img"
-                src="/afterCorrection.png"
+                src={publicUrl('afterCorrection.png')}
                 alt="After Correction"
                 sx={{ width: '19rem' }}
               />
@@ -193,7 +194,7 @@ export default function AboutPage() {
             <Typography variant="body1">{tCommon('collaborators.body')}</Typography>
             <Stack direction="row" sx={styles.collaboratorsRow}>
               {collaborators.map(({ src, alt }) => (
-                <Box key={alt} component="img" src={src} alt={alt} sx={{ width: '11.25rem', objectFit: 'contain', opacity: 0.7 }} />
+                <Box key={alt} component="img" src={publicUrl(src)} alt={alt} sx={{ width: '11.25rem', objectFit: 'contain', opacity: 0.7 }} />
               ))}
             </Stack>
           </Section>

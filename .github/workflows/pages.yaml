@@ -1,0 +1,195 @@
+name: Pages preview
+
+# Publishes the frontend to GitHub Pages through the gh-pages branch, one workflow from build to
+# link: cody-main's build at the site root, each pull request's under pr-preview/pr-<number>/.
+# After a deploy it pings the live site until it serves that build, and on a pull request the
+# github-actions bot posts (then updates) one comment with the link. A closed pull request's
+# preview is removed.
+#
+# Push and pull_request runs use the workflow file on their own branch, so this needs nothing on
+# the default branch. Pull requests from other repositories (forks) get no preview: their token can
+# neither push nor comment. A manual run (workflow_dispatch) deploys the chosen branch to the root.
+# Needs Settings > Pages > Source: "Deploy from a branch", gh-pages, / (root).
+
+on:
+  push:
+    branches: [cody-main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+env:
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  build:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    # A newer push to the same branch or pull request replaces a build still running.
+    concurrency:
+      group: pages-build-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    outputs:
+      bundle: ${{ steps.bundle.outputs.bundle }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'yarn'
+          cache-dependency-path: applications/idp-arc/frontend/yarn.lock
+
+      - name: Install dependencies
+        working-directory: applications/idp-arc/frontend
+        run: yarn install --frozen-lockfile
+
+      - name: Build for Pages
+        working-directory: applications/idp-arc/frontend
+        env:
+          # OSB's sign-in can't work from Pages: builds that know this flag turn OSB off (ignored otherwise).
+          VITE_DISABLE_OSB: 'true'
+          # The project site, https://<owner>.github.io/<repo>/, or a pull request's folder in it.
+          PAGES_BASE_PATH: /${{ github.event.repository.name }}/${{ github.event.pull_request.number && format('pr-preview/pr-{0}/', github.event.pull_request.number) || '' }}
+        run: yarn build:pages
+
+      - name: Name this build's bundle
+        id: bundle
+        working-directory: applications/idp-arc/frontend
+        run: echo "bundle=$(grep -o 'assets/index-[^"]*\.js' dist/index.html)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the site
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: applications/idp-arc/frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # Every commit to gh-pages, one at a time; a waiting deploy is replaced by a newer one.
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - name: Download the site
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+
+      - name: Where it goes
+        id: target
+        run: |
+          dir=${PR:+pr-preview/pr-$PR}
+          owner=${GITHUB_REPOSITORY%%/*}
+          { echo "dir=$dir"; echo "url=https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}/${dir:+$dir/}"; } >> "$GITHUB_OUTPUT"
+
+      - name: Commit to gh-pages
+        env:
+          DIR: ${{ steps.target.outputs.dir }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$remote" gh-pages > /dev/null; then
+            git clone --quiet --depth 1 --branch gh-pages "$remote" pages
+          else
+            # First deploy: start the branch empty.
+            git init --quiet pages && git -C pages checkout --quiet --orphan gh-pages
+            git -C pages remote add origin "$remote"
+          fi
+          cd pages
+          if [[ -n "$DIR" ]]; then
+            rm -rf "$DIR" && mkdir -p "$DIR" && cp -R ../site/. "$DIR/"
+          else
+            # The root build replaces everything but the pull requests' previews.
+            find . -mindepth 1 -maxdepth 1 ! -name .git ! -name pr-preview -exec rm -rf {} +
+            cp -R ../site/. .
+          fi
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
+          git commit --quiet -m "Deploy ${SHA:0:7}${PR:+ (pull request #$PR)}"
+          git push --quiet origin gh-pages
+
+      - name: Ping the deployment
+        env:
+          URL: ${{ steps.target.outputs.url }}
+          BUNDLE: ${{ needs.build.outputs.bundle }}
+          DIR: ${{ steps.target.outputs.dir }}
+        run: |
+          # Pages takes a minute or two to publish a push, and its CDN can serve the previous build
+          # for a while: wait until the live index.html names this build's bundle ($BUNDLE).
+          for attempt in $(seq 1 60); do
+            body=$(curl -fsSL --max-time 15 "$URL" || true)
+            if grep -qF "$BUNDLE" <<<"$body"; then
+              echo "Live after $attempt attempt(s): $URL"
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              echo "::error::$URL did not serve the new build within 10 minutes"
+              exit 1
+            fi
+            sleep 10
+          done
+          # The root build also answers deep links (Pages serves its 404.html, a copy of the app).
+          if [[ -z "$DIR" ]]; then
+            curl -sSL "${URL}protocols" | grep -q '<title>MAABCD</title>' \
+              || { echo "::error::${URL}protocols did not serve the app"; exit 1; }
+          fi
+          printf '### GitHub Pages preview is live\n\n%s\n' "$URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post the preview link on the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.target.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # One comment per pull request, updated on each deploy (found by its marker).
+          marker='<!-- pages-preview -->'
+          body=$(printf '%s\n%s\n\n%s\n\n%s\n' "$marker" "### 🚀 Preview deployed" \
+            "**$URL** — built from ${SHA:0:7}." \
+            "Start from that link: deep links into a pull request's preview open the root site's app. ([deploy run]($RUN_URL))")
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+          if [[ -n "$id" ]]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+          echo "Commented on #$PR"
+
+  cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - name: Remove the preview
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git ls-remote --exit-code --heads "$remote" gh-pages > /dev/null || { echo "No gh-pages branch."; exit 0; }
+          git clone --quiet --depth 1 --branch gh-pages "$remote" pages && cd pages
+          [[ -d "pr-preview/pr-$PR" ]] || { echo "No preview for #$PR."; exit 0; }
+          git rm -rq "pr-preview/pr-$PR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "Remove preview of pull request #$PR"
+          git push --quiet origin gh-pages
