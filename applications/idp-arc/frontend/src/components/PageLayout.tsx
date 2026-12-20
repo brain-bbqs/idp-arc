@@ -63,7 +63,7 @@ export default function PageLayout({
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   /** The protocol the upload dialog opens on (e.g. from a protocol's page). */
   const [uploadProtocol, setUploadProtocol] = useState<string | undefined>()
-  // Back from a login started in the Login dialog (EMBER's redirect, or the reload after OSB's
+  // Back from a login started in the Login dialog (the reload after OSB's
   // popup): it opens again, showing what is left, until it is closed.
   const [loginDialogOpen, setLoginDialogOpen] = useState(() => pendingLoginReturn)
   const closeLoginDialog = () => {
@@ -120,13 +120,13 @@ export default function PageLayout({
   const osbSignedIn = isAuthenticated && authClient.tokenParsed !== null
   // Uploading needs both logins: EMBER-DANDI (where the data goes) and OSB (where it is analysed).
   // When uploads go to the bucket instead (UPLOAD_BACKEND), OSB's alone.
-  // EMBER's popup sign-in doesn't reload the page, so it updates this state.
+  // EMBER's sign-in (the pasted API key) doesn't reload the page, so it updates this state.
   const needsEmber = UPLOAD_BACKEND === 'ember'
   const [emberSignedIn, setEmberSignedIn] = useState(() => emberAuth.isConnected())
   const loginsDone = osbSignedIn && (!needsEmber || (emberSignedIn && emberAuth.isConnected()))
   /**
-   * Whether each login still holds, checked now rather than as of the page load: an EMBER token
-   * expires, and an OSB session can end without the page knowing until a token is asked for (the
+   * Whether each login still holds, checked now rather than as of the page load: a refused EMBER
+   * key is forgotten (DataUploadDialog), and an OSB session can end without the page knowing until a token is asked for (the
    * auth client then reports it, and the app shows OSB as signed out).
    */
   const checkLogins = async () => {
@@ -145,7 +145,7 @@ export default function PageLayout({
     setUploadProtocol(protocolName)
     setUploadDialogOpen(true)
   }
-  /** Logs out of both: IDP forgets its EMBER token (EMBER has no logout call), then OSB's
+  /** Logs out of both: IDP forgets its EMBER API key (EMBER has no logout call), then OSB's
    *  Keycloak session ends, which reloads the page. */
   const logout = () => {
     clearAllRuns()

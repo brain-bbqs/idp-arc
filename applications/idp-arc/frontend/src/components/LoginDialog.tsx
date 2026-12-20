@@ -1,11 +1,12 @@
-import { useState } from 'react'
-import { Box, Button, CircularProgress, Dialog, Divider, IconButton, Stack, Typography } from '@mui/material'
+import { useState, type FormEvent } from 'react'
+import { Box, Button, Checkbox, CircularProgress, Dialog, Divider, FormControlLabel, IconButton, Link, Stack, TextField, Typography } from '@mui/material'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined'
 import CloseIcon from '@mui/icons-material/Close'
 import { useTranslation } from 'react-i18next'
 
-import { emberAuth, EmberPopupBlocked, EmberSignInCancelled, OSB_ENABLED, UPLOAD_BACKEND } from '../app/container'
+import { EMBER_WEB_URL, emberAuth, OSB_ENABLED, UPLOAD_BACKEND } from '../app/container'
+import { UserFacingError } from '../core/userMessages'
 import { markLoginDialogReturn, OsbUnreachable, takeLoginDialogReturn } from './loginReturn'
 
 export interface LoginDialogProps {
@@ -16,21 +17,22 @@ export interface LoginDialogProps {
    *  rejects with OsbUnreachable when Keycloak doesn't answer. */
   onOsbLogin: (onEnded: () => void) => Promise<{ cancel: () => void } | null>
   osbSignedIn: boolean
-  /** EMBER-DANDI's sign-in finished in its popup (the page didn't reload). */
+  /** EMBER-DANDI accepted the pasted API key. */
   onEmberSignedIn: () => void
 }
 
 /**
  * The two logins IDP needs, each with its own flow: EMBER-DANDI, where the researcher's data is
- * uploaded (a full-page OAuth redirect), and Open Source Brain, where it is analysed (the Keycloak
- * popup). Both leave or reload the page, so the dialog reopens on return (loginReturn.ts). A row
- * that is signed in shows a check instead of its number, and "Logged in" instead of its button.
+ * uploaded (they paste their EMBER-DANDI API key, as in Neurosift and NWB GUIDE), and Open Source
+ * Brain, where it is analysed (the Keycloak popup, which reloads the page, so the dialog reopens on
+ * return: loginReturn.ts). A row that is signed in shows a check instead of its number, and
+ * "Logged in" instead of its button.
  */
 export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, onEmberSignedIn }: LoginDialogProps) {
   const { t } = useTranslation('landingPage')
-  // The EMBER-DANDI popup being waited for; cancelling only stops waiting (the popup can't be
-  // reached from here, see emberOAuthClient.ts).
-  const [emberWait, setEmberWait] = useState<{ cancel: () => void } | null>(null)
+  const [emberKey, setEmberKey] = useState('')
+  const [emberRemember, setEmberRemember] = useState(true)
+  const [emberChecking, setEmberChecking] = useState(false)
   const [emberError, setEmberError] = useState('')
   const [osbWait, setOsbWait] = useState<{ cancel: () => void } | null>(null)
   const [osbError, setOsbError] = useState('')
@@ -48,31 +50,21 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
     }
   }
 
-  const loginToEmber = () => {
+  /** Checks the pasted API key with EMBER-DANDI and keeps it when EMBER accepts it. */
+  const loginToEmber = async () => {
+    if (emberChecking) return
     setEmberError('')
-    let attempt: ReturnType<typeof emberAuth.connectInPopup>
+    setEmberChecking(true)
     try {
-      attempt = emberAuth.connectInPopup()
+      await emberAuth.connect(emberKey, emberRemember)
+      setEmberKey('')
+      onEmberSignedIn()
     } catch (err) {
-      if (!(err instanceof EmberPopupBlocked)) {
-        console.error('EMBER-DANDI sign-in could not start', err)
-        return setEmberError(err instanceof Error ? err.message : String(err))
-      }
-      // Popups blocked: the full-page redirect, back to this dialog afterwards.
-      markLoginDialogReturn()
-      void emberAuth.connect(window.location.pathname)
-      return
+      console.error('EMBER-DANDI sign-in failed', err instanceof UserFacingError ? err.details : err)
+      setEmberError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setEmberChecking(false)
     }
-    setEmberWait(attempt)
-    attempt.done.then(
-      () => { setEmberWait(null); onEmberSignedIn() },
-      (err: unknown) => {
-        setEmberWait(null)
-        if (err instanceof EmberSignInCancelled) return
-        console.error('EMBER-DANDI sign-in failed', err)
-        setEmberError(err instanceof Error ? err.message : String(err))
-      },
-    )
   }
 
   // EMBER-DANDI only when uploads go there (UPLOAD_BACKEND); the bucket needs OSB's login alone.
@@ -82,10 +74,11 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
       title: t('loginDialog.emberTitle'), description: t('loginDialog.emberDescription'),
       unavailable: false,
       signedIn: emberAuth.isConnected(),
-      login: loginToEmber,
-      waiting: emberWait,
-      waitingText: t('loginDialog.emberWaiting'),
+      login: () => void loginToEmber(),
+      waiting: emberChecking ? { cancel: undefined } : null,
+      waitingText: t('loginDialog.emberChecking'),
       error: emberError,
+      apiKey: true,
     }] : []),
     {
       title: t('loginDialog.osbTitle'),
@@ -97,6 +90,7 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
       waiting: osbWait,
       waitingText: t('loginDialog.osbWaiting'),
       error: osbError,
+      apiKey: false,
     },
   ].map((row, i) => ({ ...row, n: String(i + 1).padStart(2, '0') }))
 
@@ -152,6 +146,38 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
             <Stack sx={{ flex: 1, gap: 1, minWidth: 0 }}>
               <Typography sx={{ ...text, fontWeight: 500, color: '#FFFFFF' }}>{row.title}</Typography>
               <Typography sx={{ ...text, color: '#FFFFFFB3' }}>{row.description}</Typography>
+              {row.apiKey && !row.signedIn && (
+                <Stack
+                  component="form"
+                  sx={{ gap: 1 }}
+                  onSubmit={(e: FormEvent) => { e.preventDefault(); row.login() }}
+                >
+                  <Typography sx={{ ...text, color: '#FFFFFFB3' }}>
+                    {t('loginDialog.emberKeyHelpBefore')}
+                    <Link href={EMBER_WEB_URL} target="_blank" rel="noopener noreferrer" sx={{ ...text, color: '#FFFFFF', verticalAlign: 'baseline' }}>
+                      {t('loginDialog.emberKeyHelpLink')}
+                    </Link>
+                    {t('loginDialog.emberKeyHelpAfter')}
+                  </Typography>
+                  <TextField
+                    type="password"
+                    size="small"
+                    value={emberKey}
+                    onChange={(e) => setEmberKey(e.target.value)}
+                    placeholder={t('loginDialog.emberKeyPlaceholder')}
+                    autoComplete="off"
+                    slotProps={{
+                      htmlInput: { 'aria-label': t('loginDialog.emberKeyLabel'), spellCheck: false, style: { ...text, padding: '6px 8px' } },
+                    }}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 0 } }}
+                  />
+                  <FormControlLabel
+                    control={<Checkbox size="small" checked={emberRemember} onChange={(e) => setEmberRemember(e.target.checked)} sx={{ p: 0.5 }} />}
+                    label={<Typography sx={{ ...text, color: '#FFFFFFB3' }}>{t('loginDialog.emberRemember')}</Typography>}
+                    sx={{ ml: -0.5 }}
+                  />
+                </Stack>
+              )}
               {row.waiting && (
                 <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
                   <CircularProgress size={12} />
@@ -162,12 +188,13 @@ export default function LoginDialog({ open, onClose, onOsbLogin, osbSignedIn, on
             </Stack>
             {row.unavailable ? null : row.signedIn ? (
               <Typography sx={{ ...text, color: '#FFFFFFB3', py: 0.5, flexShrink: 0 }}>{t('loginDialog.loggedIn')}</Typography>
-            ) : row.waiting ? (
+            ) : row.waiting?.cancel ? (
               <Button variant="outlined" onClick={row.waiting.cancel} sx={button}>{t('loginDialog.cancel')}</Button>
             ) : (
               <Button
                 variant="contained"
                 onClick={row.login}
+                disabled={!!row.waiting}
                 endIcon={<ArrowForwardIcon sx={{ fontSize: '14px !important' }} />}
                 sx={button}
               >

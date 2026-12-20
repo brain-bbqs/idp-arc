@@ -8,14 +8,13 @@ import CircularProgress from '@mui/material/CircularProgress'
 import Typography from '@mui/material/Typography'
 
 import { AppContext } from './AppContext'
-import { authClient, EMBER_CALLBACK_PATH } from './app/container'
+import { authClient } from './app/container'
 import { theme } from './theme/components'
 import type { AuthState } from './core/types'
 import Home from './pages/LandingPage'
 import Workspaces from './pages/Workspaces'
 import ProtocolsPage from './pages/ProtocolsPage'
 import AboutPage from './pages/AboutPage'
-import EmberCallback from './pages/EmberCallback'
 import NotFound from './pages/NotFound'
 import { OSB_LOGIN_POPUP_NAME } from './components/loginReturn'
 
@@ -23,10 +22,9 @@ import { OSB_LOGIN_POPUP_NAME } from './components/loginReturn'
  * This window is OSB's (Keycloak) login popup, sent back here once the user has signed in. It only
  * finishes the sign-in, hands it to the main tab and closes; it never shows the app (it would
  * otherwise reopen the Login dialog: a popup starts with a copy of its opener's sessionStorage).
- * Told by its window name (OSB_LOGIN_POPUP_NAME). EMBER-DANDI's popup is handled on its callback route.
+ * Told by its window name (OSB_LOGIN_POPUP_NAME).
  */
 const IN_OSB_LOGIN_POPUP = typeof window !== 'undefined' && window.name === OSB_LOGIN_POPUP_NAME
-  && window.location.pathname !== EMBER_CALLBACK_PATH
 
 /** What the OSB login popup shows while it finishes the sign-in and closes itself. */
 function OsbLoginPopupScreen({ authState }: { authState: AuthState }) {
@@ -53,7 +51,6 @@ const router = createBrowserRouter([
   { path: '/workspaces', element: <Workspaces /> },
   { path: '/protocols', element: <ProtocolsPage /> },
   { path: '/about', element: <AboutPage /> },
-  { path: EMBER_CALLBACK_PATH, element: <EmberCallback /> },
   { path: '*', element: <NotFound /> },
 ], {
   // The app's base URL ('/' deployed, '/<repo>/' on the GitHub Pages preview).
@@ -70,20 +67,8 @@ function App() {
   useEffect(() => {
     if (initialized.current) return
 
-    // Keycloak has no business on the EMBER-DANDI callback route: its check-sso can fall back to a
-    // real top-level redirect, which would abort the EMBER token exchange running there. It
-    // starts once the callback page has navigated back (router.subscribe: App renders the
-    // RouterProvider, so it isn't inside it and can't useLocation).
-    const tryInit = () => {
-      if (initialized.current) return
-      if (router.state.location.pathname === EMBER_CALLBACK_PATH) return
-      initialized.current = true
-      unsubscribe()
-      startKeycloak()
-    }
-    const unsubscribe = router.subscribe(tryInit)
-    tryInit()
-    return () => unsubscribe()
+    initialized.current = true
+    startKeycloak()
 
     function startKeycloak() {
       authClient

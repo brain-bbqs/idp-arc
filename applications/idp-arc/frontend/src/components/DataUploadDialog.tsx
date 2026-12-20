@@ -172,6 +172,12 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
       .catch((err: unknown) => {
         console.error('Could not list the EMBER-DANDI dandisets', err)
         if (!current) return
+        if (err instanceof UserFacingError && err.message === EMBER_SIGN_IN) {
+          // EMBER-DANDI refused the API key (regenerated or removed): forget it and ask for a new one.
+          emberAuth.disconnect()
+          setForm((prev) => ({ ...prev, uploadMessage: EMBER_SIGN_IN }))
+          return
+        }
         setProtocolDandisets([])
         setDandisetsError('Your dandisets could not be listed; a new one will be created.')
       })
@@ -257,8 +263,10 @@ export default function DataUploadDialog({ open, initialProtocol, onClose, onAut
         const signInNeeded = state.phase === 'failed' && !!state.error?.toLowerCase().includes(SIGN_IN_AGAIN)
         if (signInNeeded) onAuthRequired?.()
         if (state.phase === 'failed' && state.error === EMBER_SIGN_IN) {
-          // The EMBER-DANDI session ended: back to the first step, which points to the Login
-          // dialog. The checkpoint, dandiset and workspace stay, so the next attempt carries on.
+          // EMBER-DANDI refused the API key (regenerated or removed): it is forgotten, and the first
+          // step points to the Login dialog for a new one. The checkpoint, dandiset and workspace
+          // stay, so the next attempt carries on.
+          emberAuth.disconnect()
           setForm((prev) => ({
             ...prev, step: 'select', uploadMessage: EMBER_SIGN_IN,
             spawnedWorkspaceId: state.workspaceId ?? prev.spawnedWorkspaceId, dandisetId: state.dandisetId ?? prev.dandisetId,

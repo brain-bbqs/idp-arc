@@ -21,11 +21,10 @@ import { OsbDisabledAuthClient } from '../infra/osbDisabledAuthClient'
 import type { IAuthClient } from '../core/ports/IAuthClient'
 import { WorkspaceApiClient } from '../infra/workspaceApiClient'
 import { PublicBucketObjectStore } from '../infra/publicBucketObjectStore'
-import { EmberOAuthClient, EMBER_CALLBACK_PATH } from '../infra/emberOAuthClient'
+import { EmberApiKeyAuth } from '../infra/emberApiKeyAuth'
 import { EmberDandiDirectClient } from '../infra/emberDandiDirectClient'
 import { EmberUploadApiClient } from '../infra/emberUploadApiClient'
 import { dandiInstance } from '../core/dandiInstances'
-import { SandboxApiKeyEmberAuth } from '../infra/sandboxApiKeyEmberAuth'
 import type { IEmberAuth } from '../core/ports/IEmberAuth'
 import type { IObjectStore } from '../core/ports/IObjectStore'
 import { createEmberObjectStore } from '../core/use-cases/emberObjectStore'
@@ -63,8 +62,7 @@ const { api: EMBER_API_ORIGIN, web: EMBER_WEB_ORIGIN } = DANDI_INSTANCE
 /** The instance (dandi-cli's name for it) of the protocol's MAABCD dandiset the copy goes to; OSB
  *  signs it with the consortium key it holds for that instance. */
 const MAABCD_DANDI_INSTANCE = DANDI_INSTANCE.name
-/** Same-origin path for the browser's own EMBER calls (Vite proxy in dev, nginx deployed): EMBER's
- *  token response carries no CORS headers. */
+/** Same-origin path for the browser's own EMBER calls (Vite proxy in dev, nginx deployed). */
 const EMBER_FETCH_BASE = '/ember-proxy'
 
 // ─── Infrastructure singletons ────────────────────────────────────────────────
@@ -83,19 +81,9 @@ const workspaceApi = new WorkspaceApiClient(WORKSPACES_API, WORKSPACES_LIST_URL)
 // DANDI upload endpoints live in OSB's `workspaces` app (the admin key has to sit wherever
 // they run) — same API base as every other workspace call.
 
-/** Signs the researcher in to EMBER-DANDI (OAuth in a popup, a full-page redirect if it is blocked);
- *  their token stays in the browser. */
-export const emberAuth: IEmberAuth = __DANDI_SANDBOX_API_KEY__
-  // Dev server only: the proxy signs every call with its DANDI_SANDBOX_API_KEY (vite.config.ts).
-  ? new SandboxApiKeyEmberAuth(EMBER_FETCH_BASE)
-  : new EmberOAuthClient({
-    authOrigin: EMBER_API_ORIGIN,
-    apiBase: EMBER_FETCH_BASE,
-    clientId: import.meta.env.VITE_EMBER_CLIENT_ID ?? '',
-    redirectUri: `${window.location.origin}${EMBER_CALLBACK_PATH}`,
-  })
-export { EMBER_CALLBACK_PATH }
-export { EmberPopupBlocked, EmberSignInCancelled } from '../infra/emberOAuthClient'
+/** Signs the researcher in to EMBER-DANDI with the API key they paste in the Login dialog; the key
+ *  stays in the browser. */
+export const emberAuth: IEmberAuth = new EmberApiKeyAuth(EMBER_FETCH_BASE)
 const emberDirect = new EmberDandiDirectClient(EMBER_FETCH_BASE)
 /** The researcher's dandisets by protocol, and the workspace each runs in (dandiset metadata). */
 const protocolDandisets = createProtocolDandisetsUseCases({
@@ -138,6 +126,9 @@ export async function publishDandiset(dandisetId: string): Promise<{ doi: string
 
 /** The researcher's workspaces on OSB ("My workspaces"). */
 export const OSB_WORKSPACES_URL = `${OSB_WEB_ORIGIN}/`
+
+/** EMBER-DANDI's website, where the researcher logs in and copies their API key. */
+export const EMBER_WEB_URL = EMBER_WEB_ORIGIN
 
 /** The signed-in researcher's own dandisets on EMBER-DANDI's website. */
 export const MY_DANDISETS_URL = `${EMBER_WEB_ORIGIN}/dandiset/my`

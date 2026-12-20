@@ -50,9 +50,13 @@ export const EMBER_SIGN_IN = 'Please sign in with EMBER-DANDI and try again.'
 /** EMBER refuses to publish the dandiset as it is (its metadata or a file); EMBER's editor says what to fix. */
 export const DANDISET_NOT_PUBLISHABLE = "This dandiset can't be published yet. Check on EMBER-DANDI on specific errors."
 
-/** This site's build lacks what the upload needs (the bucket's URL, EMBER's client id): ours to fix. */
+/** This site's build lacks what the upload needs (the bucket's URL): ours to fix. */
 export const UPLOADS_NOT_SET_UP = "Uploads aren't set up on this site yet."
-export const EMBER_LOGIN_NOT_SET_UP = "EMBER-DANDI sign-in isn't set up on this site yet."
+
+/** EMBER-DANDI didn't accept the API key pasted in the Login dialog. */
+export const EMBER_API_KEY_REFUSED = "EMBER-DANDI didn't accept this API key. Copy it again from EMBER-DANDI and paste it here."
+/** EMBER-DANDI couldn't be asked whether the key is good. */
+export const EMBER_UNREACHABLE = "Can't reach EMBER-DANDI. Check your connection and try again."
 
 /** Says the session has ended; the dialog sends the user to sign in when the text contains it. */
 export const SIGN_IN_AGAIN = 'sign in again'

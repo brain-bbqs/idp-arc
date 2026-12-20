@@ -71,18 +71,18 @@ yarn test:unit
 ```
 
 Uploads go to one of two places, chosen at build time by `VITE_UPLOAD_BACKEND`: `bucket`, or
-EMBER-DANDI for any other value, including when it isn't set (the default). If the chosen backend
-lacks what it needs (`VITE_EMBER_CLIENT_ID` for EMBER-DANDI, `VITE_UPLOAD_BUCKET_URL` for the
-bucket), the rest of the site works, and signing in to EMBER-DANDI or uploading says uploads aren't
-set up; the console names the missing variable. Either way, OSB imports the file into the
+EMBER-DANDI for any other value, including when it isn't set (the default). If the bucket backend
+lacks `VITE_UPLOAD_BUCKET_URL`, the rest of the site works, and uploading says uploads aren't set
+up; the console names the missing variable. Either way, OSB imports the file into the
 researcher's workspace from there.
 
 - **`ember`** (default): EMBER-DANDI, into the researcher's own dandiset and the protocol's
   MAABCD dandiset (`maabcdAggregateDandisetId` in `src/data/protocols.json`). Needs both logins
-  (EMBER-DANDI and OSB), `VITE_EMBER_CLIENT_ID`,
-  an EMBER-DANDI OAuth application (public client, PKCE) with `<this app's origin>/ember-callback`
-  as a redirect URI, and, for the MAABCD copy, the consortium's DANDI API key, encrypted, in the
-  `DANDI_API_KEY` attribute of the OSB user `maabcd-consortium` (OSB decrypts it and signs that copy;
+  (EMBER-DANDI and OSB). For EMBER-DANDI the researcher pastes their personal API key (from the
+  menu under their initials on EMBER-DANDI's website) into the Login dialog, as in Neurosift and
+  NWB GUIDE; it stays in their browser (localStorage when they ask to be remembered, else for the
+  tab) and goes only to EMBER-DANDI. The MAABCD copy needs the consortium's DANDI API key,
+  encrypted, in the `DANDI_API_KEY` attribute of the OSB user `maabcd-consortium` (OSB decrypts it and signs that copy;
   the browser never sees it).
 - **`bucket`**: a public bucket open for anonymous writes, named by `VITE_UPLOAD_BUCKET_URL`.
   Its CORS must allow PUT from this app's origin. Needs only the OSB login.
@@ -108,12 +108,7 @@ VITE_DANDI_INSTANCE=dandi-sandbox
 MAABCD copies then go to the protocol's dandiset for that sandbox in `src/data/protocols.json`
 (none listed: nothing is shared).
 
-The sandboxes have no OAuth app for us, so also add your API key on that sandbox there. The dev
-server signs DANDI calls with it, so it never reaches the browser, and `yarn build` ignores it:
-
-```bash
-DANDI_SANDBOX_API_KEY=<your sandbox API key>
-```
+Sign in to EMBER-DANDI with your API key on that instance, pasted in the Login dialog.
 
 ### Branches in this fork
 
@@ -137,7 +132,7 @@ It needs **Settings > Pages > Source: Deploy from a branch, `gh-pages`, `/ (root
 
 Previews are built with `VITE_DISABLE_OSB=true` (OSB's sign-in can't work from Pages). Start from a
 preview's own link: a deep link into a pull request's preview opens the root site's app.
-EMBER-DANDI sign-in isn't available there either (Pages has no `/ember-proxy`).
+EMBER-DANDI calls don't work there either (Pages has no `/ember-proxy`).
 
 To try the same build locally, served under the same sub-path:
 
