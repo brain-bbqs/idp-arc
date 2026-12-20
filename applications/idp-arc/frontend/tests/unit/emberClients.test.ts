@@ -14,12 +14,17 @@ function recordFetch(reply: (url: string) => { status?: number; json?: unknown }
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     requests.push({
       url, method: init.method, headers: (init.headers ?? {}) as Record<string, string>,
-      body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body,
+      body: typeof init.body === 'string' ? parsed(init.body) : init.body,
     })
     const r = reply(url)
     return new Response(JSON.stringify(r.json ?? {}), { status: r.status ?? 200 })
   }) as typeof fetch
   return requests
+}
+
+/** A request body as JSON, or as it is when it isn't (S3's XML). */
+function parsed(body: string): unknown {
+  try { return JSON.parse(body) } catch { return body }
 }
 
 test('the MAABCD copy asks OSB for upload URLs on its /dandi endpoint, naming the deployment but not whose key signs', async () => {
@@ -151,4 +156,34 @@ test('a file already at the path: kept when its content is the same or replace i
   assert.equal(put.method, 'PUT')
   assert.equal(put.url, '/ember-proxy/api/dandisets/000777/versions/draft/assets/old-asset/')
   assert.deepEqual(put.body, { metadata: { path: 'README.md', schemaKey: 'Asset', encodingFormat: 'text/markdown' }, blob_id: 'blob-new' })
+})
+
+test('an upload EMBER refuses at validation as a duplicate (the same bytes went up in parallel) is registered with the existing blob', async () => {
+  const requests = recordFetch((url) => url.endsWith('/complete/') ? { json: { complete_url: 'https://s3/complete', body: '<x/>' } }
+    : url.endsWith('/validate/') ? { status: 409, json: 'An identical blob has already been uploaded.' }
+      : url.endsWith('/blobs/digest/') ? { json: { blob_id: 'blob-existing' } }
+        : { json: { asset_id: 'a-1', path: 'sub-1/x.json' } })
+  const ember = new EmberDandiDirectClient('/ember-proxy')
+
+  const asset = await ember.finalizeUpload('t', {
+    uploadId: 'up-1', dandisetId: '000777', path: 'sub-1/x.json', parts: [], dandiEtag: 'etag-1', replace: true,
+  })
+
+  assert.deepEqual(asset, { assetPath: 'sub-1/x.json', assetId: 'a-1' })
+  const digest = requests.find((r) => r.url.endsWith('/blobs/digest/'))!
+  assert.deepEqual(digest.body, { algorithm: 'dandi:dandi-etag', value: 'etag-1' })
+  assert.equal(requests.at(-1)!.body.blob_id, 'blob-existing')
+})
+
+test('a duplicate refused at validation still fails when EMBER has no blob for that content', async () => {
+  recordFetch((url) => url.endsWith('/complete/') ? { json: { complete_url: 'https://s3/complete', body: '<x/>' } }
+    : url.endsWith('/validate/') ? { status: 409, json: 'An identical blob has already been uploaded.' }
+      : url.endsWith('/blobs/digest/') ? { status: 404 }
+        : { json: {} })
+  const ember = new EmberDandiDirectClient('/ember-proxy')
+
+  await assert.rejects(
+    ember.finalizeUpload('t', { uploadId: 'up-1', dandisetId: '000777', path: 'sub-1/x.json', parts: [], dandiEtag: 'etag-1' }),
+    /validate_upload failed \(HTTP 409\)/,
+  )
 })
