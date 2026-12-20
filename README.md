@@ -87,6 +87,12 @@ researcher's workspace from there.
 - **`bucket`**: a public bucket open for anonymous writes, named by `VITE_UPLOAD_BUCKET_URL`.
   Its CORS must allow PUT from this app's origin. Needs only the OSB login.
 
+### Turning OSB off
+
+`VITE_DISABLE_OSB=true` builds the app without Open Source Brain: no Keycloak sign-in, and no OSB
+call at all (workspaces, imports, runs, OSB's DANDI endpoints). Data upload needs OSB, so the Login
+dialog says it is unavailable; the rest of the site works.
+
 ### Testing on a sandbox (local only)
 
 Deployments use the EMBER-DANDI sandbox (`api-dandi.sandbox.emberarchive.org`; `DEFAULT_DANDI_INSTANCE`

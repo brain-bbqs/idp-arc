@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { authClient, loadWorkspaces, createWorkspace } from '../app/container'
+import { authClient, loadWorkspaces, createWorkspace, OSB_ENABLED } from '../app/container'
 import type { Workspace } from '../core/types'
 import { useAppContext } from '../AppContext'
 
@@ -60,6 +60,10 @@ export default function Workspaces() {
     } finally {
       setCreating(false)
     }
+  }
+
+  if (!OSB_ENABLED) {
+    return <div className="card"><p>{t('auth.osbDisabled')}</p></div>
   }
 
   if (authState === 'loading') {
